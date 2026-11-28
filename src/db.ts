@@ -19,11 +19,22 @@ const dbConfig = {
     : process.env.LOCAL_DB_NAME,
 };
 
+/**
+ * @brief SSL configuration for TiDB Cloud production connections.
+ * Local MySQL connections do not require SSL.
+ */
+const dbSsl = useProd
+  ? {
+      minVersion: "TLSv1.2" as const,
+    }
+  : undefined;
+
 const initialConfig = {
   host: dbConfig.host,
   port: Number(dbConfig.port),
   user: dbConfig.user,
   password: dbConfig.password,
+  ssl: dbSsl,
 };
 
 let pool: Pool;
@@ -65,6 +76,7 @@ export async function initDB(): Promise<void> {
     pool = mysql.createPool({
       ...dbConfig,
       port: Number(dbConfig.port),
+      ssl: dbSsl,
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
