@@ -6,8 +6,8 @@ import {
     EmbedBuilder,
     AttachmentBuilder
 } from "discord.js";
-import moment from "moment-timezone";
-import getPool from "../db";
+import { toDisplayTimestamp } from "../utility/time/datetime";
+import getPool from "../services/database";
 import { generateSPVImage } from "../utility/spv/spvImage";
 import { EMOTES } from "../utility/uuid/Emotes";
 import { WebsiteLink } from '../utility/utils';
@@ -49,9 +49,7 @@ const profileCommand = {
             const BB = String(refer_tickets).padEnd(8, " ");
             const CC = String(total_purchases).padEnd(8, " ");
             const DD = String(total_referred).padEnd(8, " ");
-            const formattedDate = moment(registration_date)
-                .tz("Asia/Kolkata", true)
-                .format("DD MMM YYYY, hh:mm A");
+            const formattedDate = toDisplayTimestamp(registration_date);
             const spvRounded = Math.round(spv);
             const imageBuffer = await generateSPVImage(spvRounded);
             const attachment = new AttachmentBuilder(imageBuffer, { name: "spv.png" });

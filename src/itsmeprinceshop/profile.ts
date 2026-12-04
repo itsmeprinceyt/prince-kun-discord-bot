@@ -8,17 +8,17 @@ import {
   ComponentType,
   GuildMember,
   User,
-  AttachmentBuilder
+  AttachmentBuilder,
 } from "discord.js";
-import moment from "moment-timezone";
+import { toDatabaseTimestamp, toDisplayTimestamp } from "../utility/time/datetime";
 
-import getPool from "../db";
+import getPool from "../services/database";
 import { Command } from "../types/Command.type";
 import { logger_custom } from "../utility/loggers/logger-custom";
 import { ItsMePrinceRules } from "../utility/commands/rules/itsmeprince-rules";
 import { generateSPVImage } from "../utility/spv/spvImage";
 import { EMOTES } from "../utility/uuid/Emotes";
-import { WebsiteLink } from '../utility/utils';
+import { WebsiteLink } from "../utility/utils";
 const GC = EMOTES[0].roleId;
 const YC = EMOTES[1].roleId;
 const RC = EMOTES[2].roleId;
@@ -27,16 +27,17 @@ const PC = EMOTES[4].roleId;
 
 import { COLOR_PRIMARY, YELLOW_EMBED } from "../utility/uuid/Colors";
 import { ProfileAuthorPicture } from "../utility/utils";
-import { getRegistrationSuccessEmbed } from '../utility/embeds/register-done';
+import { getRegistrationSuccessEmbed } from "../utility/embeds/register-done";
 
 const profileCommand: Command = {
   data: new SlashCommandBuilder()
     .setName("profile")
     .setDescription("Check your ItsMe Prince Shop profile or someone else's.")
-    .addUserOption(option =>
-      option.setName("user")
+    .addUserOption((option) =>
+      option
+        .setName("user")
         .setDescription("Mention a user to check their profile.")
-        .setRequired(false)
+        .setRequired(false),
     ) as SlashCommandBuilder,
 
   async execute(interaction: ChatInputCommandInteraction) {
@@ -45,12 +46,17 @@ const profileCommand: Command = {
     const targetUser = mentionedUser || interaction.user;
     const targetUserId: string = targetUser.id;
     const targetUsername: string = targetUser.username;
-    const targetDisplayName: string = (interaction.guild?.members.cache.get(targetUserId) as GuildMember)?.displayName || targetUsername;
+    const targetDisplayName: string =
+      (interaction.guild?.members.cache.get(targetUserId) as GuildMember)
+        ?.displayName || targetUsername;
     if (mentionedUser) {
-      const [rows]: any = await pool.query("SELECT pp_cash FROM users WHERE user_id = ?", [mentionedUser.id]);
+      const [rows]: any = await pool.query(
+        "SELECT pp_cash FROM users WHERE user_id = ?",
+        [mentionedUser.id],
+      );
       if (rows.length === 0) {
         await interaction.reply({
-          content: `❌ **${mentionedUser.username}** is not registered in the ItsMe Prince Shop database.`,
+          content: `**${mentionedUser.username}** is not registered in the ItsMe Prince Shop database.`,
           flags: 64,
         });
         return;
@@ -58,26 +64,32 @@ const profileCommand: Command = {
     }
     const [rows]: any = await pool.query(
       "SELECT pp_cash, refer_tickets, total_purchases, registration_date, total_referred, spv FROM users WHERE user_id = ?",
-      [targetUserId]
+      [targetUserId],
     );
 
     if (rows.length > 0) {
-
-      const { pp_cash, refer_tickets, total_purchases, registration_date, total_referred } = rows[0];
-      const spv = parseFloat(rows[0].spv) || 0.00;
+      const {
+        pp_cash,
+        refer_tickets,
+        total_purchases,
+        registration_date,
+        total_referred,
+      } = rows[0];
+      const spv = parseFloat(rows[0].spv) || 0.0;
       const AA = String(pp_cash).padEnd(8, " ");
       const BB = String(refer_tickets).padEnd(8, " ");
       const CC = String(total_purchases).padEnd(8, " ");
       const DD = String(total_referred).padEnd(8, " ");
-      const formattedDate = moment(registration_date)
-        .tz("Asia/Kolkata", true)
-        .format("DD MMM YYYY, hh:mm A");
-      const avatarURL = mentionedUser && rows.length > 0
-        ? mentionedUser.displayAvatarURL()
-        : interaction.user.displayAvatarURL();
+      const formattedDate = toDisplayTimestamp(registration_date);
+      const avatarURL =
+        mentionedUser && rows.length > 0
+          ? mentionedUser.displayAvatarURL()
+          : interaction.user.displayAvatarURL();
       const spvRounded = Math.round(spv);
       const imageBuffer = await generateSPVImage(spvRounded);
-      const attachment = new AttachmentBuilder(imageBuffer, { name: "spv.png" });
+      const attachment = new AttachmentBuilder(imageBuffer, {
+        name: "spv.png",
+      });
 
       const embed = new EmbedBuilder()
         .setColor(YELLOW_EMBED)
@@ -89,18 +101,19 @@ const profileCommand: Command = {
         .setTitle("ItsMe Prince Shop")
         .setDescription(
           `${YC} **Name:** <@${targetUserId}>\n` +
-          `${YC} **Username:** ${targetUsername}\n` +
-          `${YC} **UserID:** ${targetUserId}\n` +
-          `${YC} **Registered on:** ${formattedDate}\n` +
-          `${YC} **__SPV:__** ${spv.toFixed(2)}\n\n` +
-          `**📦 Inventory & Stats**\n` +
-          `${YC} \`PP Cash          \` • \`${AA}\`\n` +
-          `${YC} \`Referral Tickets \` • \`${BB}\`\n` +
-          `${YC} \`Total Purchases  \` • \`${CC}\`\n` +
-          `${YC} \`Total Referred   \` • \`${DD}\`\n\n` +
-          `**🍱 Extra**\n` +
-          `${GC} \`1 PP Cash = 1₹\`\n` +
-          `${GC} To know rules & information, type \`.?shoprules\``)
+            `${YC} **Username:** ${targetUsername}\n` +
+            `${YC} **UserID:** ${targetUserId}\n` +
+            `${YC} **Registered on:** ${formattedDate}\n` +
+            `${YC} **__SPV:__** ${spv.toFixed(2)}\n\n` +
+            `**📦 Inventory & Stats**\n` +
+            `${YC} \`PP Cash          \` • \`${AA}\`\n` +
+            `${YC} \`Referral Tickets \` • \`${BB}\`\n` +
+            `${YC} \`Total Purchases  \` • \`${CC}\`\n` +
+            `${YC} \`Total Referred   \` • \`${DD}\`\n\n` +
+            `**🍱 Extra**\n` +
+            `${GC} \`1 PP Cash = 1₹\`\n` +
+            `${GC} To know rules & information, type \`.?shoprules\``,
+        )
         .setFooter({ text: `${targetUsername}`, iconURL: avatarURL })
         .setTimestamp();
 
@@ -109,12 +122,14 @@ const profileCommand: Command = {
         .setStyle(ButtonStyle.Link)
         .setURL(WebsiteLink);
 
-      const row = new ActionRowBuilder<ButtonBuilder>().addComponents(websiteButton);
+      const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+        websiteButton,
+      );
 
       await interaction.reply({
         embeds: [embed],
         components: [row],
-        files: [attachment]
+        files: [attachment],
       });
       const MessageString = `[ DATABASE ] User ${targetDisplayName} (${targetUserId}) fetched profile`;
       logger_custom(targetDisplayName, "profile", MessageString);
@@ -130,8 +145,14 @@ const profileCommand: Command = {
       .setTitle("Rules & Information")
       .setThumbnail(interaction.user.displayAvatarURL())
       .setTitle("ItsMe Prince Shop - Profile Registeration")
-      .setDescription(ItsMePrinceRules + `**You accept the rules by registering and you also agree to any future updates or changes in the value of PP CASH. It is your responsibility to stay updated with the latest rules.**`)
-      .setFooter({ text: `${targetDisplayName}`, iconURL: interaction.user.displayAvatarURL() })
+      .setDescription(
+        ItsMePrinceRules +
+          `**You accept the rules by registering and you also agree to any future updates or changes in the value of PP CASH. It is your responsibility to stay updated with the latest rules.**`,
+      )
+      .setFooter({
+        text: `${targetDisplayName}`,
+        iconURL: interaction.user.displayAvatarURL(),
+      })
       .setTimestamp();
 
     const registerButton = new ButtonBuilder()
@@ -144,25 +165,28 @@ const profileCommand: Command = {
       .setLabel("Cancel")
       .setStyle(ButtonStyle.Danger);
 
-    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(registerButton, cancelButton);
+    const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+      registerButton,
+      cancelButton,
+    );
 
     const reply = await interaction.reply({
       embeds: [embed],
-      components: [row]
+      components: [row],
     });
 
     const collector = reply.createMessageComponentCollector({
       componentType: ComponentType.Button,
       time: 30000,
-      filter: (buttonInteraction) => buttonInteraction.user.id === targetUserId
+      filter: (buttonInteraction) => buttonInteraction.user.id === targetUserId,
     });
 
     collector.on("collect", async (buttonInteraction) => {
       if (buttonInteraction.customId === `register_${targetUserId}`) {
-        const istTime = moment.utc().tz("Asia/Kolkata").format("YYYY-MM-DD HH:mm:ss");
+        const utcTime = toDatabaseTimestamp();
         await pool.query(
           "INSERT INTO users (user_id, pp_cash, refer_tickets, total_purchases, registration_date, total_referred) VALUES (?, ?, ?, ?, ?, ?)",
-          [targetUserId, 0, 0, 0, istTime, 0]
+          [targetUserId, 0, 0, 0, utcTime, 0],
         );
 
         const MessageString = `[ DATABASE ] User ${targetDisplayName} (${targetUserId}) registered`;
@@ -170,14 +194,16 @@ const profileCommand: Command = {
 
         await buttonInteraction.update({
           embeds: [getRegistrationSuccessEmbed(interaction.user)],
-          components: []
+          components: [],
         });
       } else if (buttonInteraction.customId === `cancel_${targetUserId}`) {
-        console.log(`[ INFO ] User ${targetDisplayName} (${targetUserId}) cancelled registration.`);
+        console.log(
+          `[ INFO ] User ${targetDisplayName} (${targetUserId}) cancelled registration.`,
+        );
 
         await buttonInteraction.update({
           content: "Registration cancelled.",
-          components: []
+          components: [],
         });
       }
     });
@@ -186,10 +212,12 @@ const profileCommand: Command = {
       try {
         await interaction.editReply({ components: [] });
       } catch (error) {
-        console.error(`[ ERROR ] Failed to edit reply after collector ended: ${error}`);
+        console.error(
+          `[ ERROR ] Failed to edit reply after collector ended: ${error}`,
+        );
       }
     });
-  }
+  },
 };
 
 export default profileCommand;

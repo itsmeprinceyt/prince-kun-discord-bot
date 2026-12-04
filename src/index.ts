@@ -14,6 +14,8 @@ import {
   ActivityType,
 } from "discord.js";
 
+import { installMessageQueue } from "./utility/queue/installMessageQueue";
+
 // COMMAND HANDLER
 import commands from "./commandHandler";
 import itsmeprinceshopCommands from "./itsmeprinceshopCommandHandler";
@@ -43,7 +45,7 @@ import {
 import { handleRedeemModalSubmit } from "./commands/new-redeems";
 
 // DATABASE CONNECTION
-import { initDB } from "./db";
+import { initDB } from "./services/database";
 
 // UTILITY IMPORTS
 import { RolesPerms } from "./utility/uuid/RolesPerms";
@@ -174,7 +176,7 @@ async function startBot() {
         const availableAt = Math.floor((lastUsed + CooldownTime) / 1000);
 
         await interaction.reply({
-          content: `<@${userId}>, ⏳ You can use this command again <t:${availableAt}:R>.`,
+          content: `<@${userId}> You can use this command again <t:${availableAt}:R>.`,
           flags: 64,
         });
         return;
@@ -278,7 +280,7 @@ async function startBot() {
       if (now - lastUsed < CooldownTime) {
         const availableAt = Math.floor((lastUsed + CooldownTime) / 1000);
         await message.reply(
-          `<@${userId}> ⏳ You can use this command again <t:${availableAt}:R>.`,
+          `<@${userId}> You can use this command again <t:${availableAt}:R>.`,
         );
         return;
       }
@@ -331,6 +333,10 @@ async function startBot() {
   client.login(process.env.DISCORD_BOT_TOKEN);
 }
 
+// Route every outgoing message through the rate limited queue before anything is
+// allowed to talk to Discord.
+installMessageQueue();
+
 startBot().catch((error) => {
-  console.error("❌ Failed to start bot:", error);
+  console.error("Failed to start bot:", error);
 });
